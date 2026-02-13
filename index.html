@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XO Cosmos - Dual Language</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Noto+Sans+Ethiopic:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Fredoka', 'Noto Sans Ethiopic', sans-serif; box-sizing: border-box; }
+    .cosmic-bg { background: radial-gradient(circle at center, #1e1b4b 0%, #020617 100%); position: relative; overflow: hidden; }
+    .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.1); }
+    .x-mark { color: #f472b6; text-shadow: 0 0 15px rgba(244, 114, 182, 0.4); animation: pop 0.3s ease; }
+    .o-mark { color: #22d3ee; text-shadow: 0 0 15px rgba(34, 211, 238, 0.4); animation: pop 0.3s ease; }
+    @keyframes pop { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .winning-cell { background: rgba(255, 255, 255, 0.1) !important; border: 2px solid rgba(255, 255, 255, 0.3) !important; }
+  </style>
+ </head>
+ <body class="h-full m-0 p-0 cosmic-bg">
+  <div id="app" class="h-full w-full flex flex-col items-center justify-center p-4 z-10 relative">
+   
+   <button onclick="toggleLanguage()" class="absolute top-6 right-6 glass text-white px-4 py-2 rounded-full text-xs font-bold border border-white/20 hover:bg-white/10 transition">
+     🌍 <span id="lang-btn-text">አማርኛ</span>
+   </button>
+
+   <h1 id="main-title" class="text-4xl md:text-6xl font-bold text-white mb-8 drop-shadow-2xl">XO GAME</h1>
+
+   <div id="mode-selector" class="glass rounded-[2rem] p-8 w-full max-w-sm text-center">
+    <p id="mode-label" class="text-white/70 mb-6 uppercase text-xs font-bold tracking-widest">Choose Experience</p>
+    <div class="flex flex-col gap-4">
+        <button id="vs-person-btn" onclick="startGameMode('person')" class="bg-white/5 hover:bg-white/10 text-white border border-white/10 py-4 rounded-2xl transition-all font-bold">👥 VS HUMAN</button> 
+        <button id="vs-computer-btn" onclick="showDifficulty()" class="bg-gradient-to-r from-pink-500 to-cyan-500 text-white py-4 rounded-2xl transition-all font-bold">🤖 VS AI BOT</button>
+    </div>
+   </div>
+
+   <div id="difficulty-selector" class="glass rounded-[2rem] p-8 w-full max-w-sm text-center hidden">
+    <p id="diff-label" class="text-white/70 mb-6 font-bold uppercase text-xs tracking-widest">Select Level</p>
+    <div class="grid grid-cols-1 gap-3">
+        <button id="easy-btn" onclick="startGameMode('computer', 'easy')" class="text-green-400 border border-green-400/30 py-3 rounded-xl hover:bg-green-400/5 transition">Novice</button>
+        <button id="medium-btn" onclick="startGameMode('computer', 'medium')" class="text-yellow-400 border border-yellow-400/30 py-3 rounded-xl hover:bg-yellow-400/5 transition">Expert</button>
+        <button id="hard-btn" onclick="startGameMode('computer', 'hard')" class="text-red-400 border border-red-400/30 py-3 rounded-xl hover:bg-red-400/5 transition">God Mode</button>
+    </div>
+   </div>
+
+   <div id="game-ui" class="hidden w-full max-w-md flex flex-col items-center">
+    <div class="glass rounded-3xl w-full p-4 mb-6 flex justify-between items-center text-white">
+        <div class="text-center">
+            <div id="score-x-label" class="text-pink-400 text-[10px] font-bold uppercase mb-1">X Score</div>
+            <div id="score-x" class="text-2xl font-bold">0</div>
+        </div>
+        <div class="bg-white/5 border border-white/10 px-6 py-2 rounded-full font-bold text-sm">
+            <span id="turn-display">X'S TURN</span>
+        </div>
+        <div class="text-center">
+            <div id="score-o-label" class="text-cyan-400 text-[10px] font-bold uppercase mb-1">O Score</div>
+            <div id="score-o" class="text-2xl font-bold">0</div>
+        </div>
+    </div>
+
+    <div id="board" class="grid grid-cols-3 gap-3 w-full aspect-square"></div>
+    
+    <div class="grid grid-cols-2 gap-4 mt-10 w-full max-w-[380px]">
+    <button id="reset-round-btn" onclick="resetRound()" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 py-4 rounded-2xl font-bold uppercase tracking-widest transition shadow-lg">
+        Reset Round
+    </button>
+    <button id="quit-btn" onclick="location.reload()" class="bg-red-500/20 hover:bg-red-500/40 text-red-200 border border-red-500/30 py-4 rounded-2xl font-bold uppercase tracking-widest transition shadow-lg">
+        Quit
+    </button>
+</div>
+
+    
+   </div>
+  </div>
+
+  <script>
+    let board = Array(9).fill('');
+    let currentPlayer = 'X';
+    let gameActive = true;
+    let scores = { X: 0, O: 0 };
+    let gameMode = null;
+    let currentLang = 'en';
+
+    const translations = {
+        en: {
+            langBtn: "አማርኛ", title: "XO GAME", modeLabel: "Choose Experience", vsHuman: "👥 VS HUMAN", vsBot: "🤖 VS AI BOT",
+            diffLabel: "Select Level", easy: "Novice", medium: "Expert", hard: "God Mode", xScore: "X Score", oScore: "O Score",
+            xTurn: "X'S TURN", oTurn: "O'S TURN", xWin: "X VICTORY! 🎉", oWin: "O VICTORY! 🎉", draw: "COSMIC DRAW! 🤝",
+            reset: "Reset Round", quit: "Quit"
+        },
+        am: {
+            langBtn: "English", title: "ኤክስ ኦ ጌም", modeLabel: "የጨዋታ አይነት ይምረጡ", vsHuman: "👥 ከሰው ጋር", vsBot: "🤖 ከኮምፒውተር ጋር",
+            diffLabel: "ደረጃ ይምረጡ", easy: "ቀላል", medium: "መካከለኛ", hard: "በጣም ከባድ", xScore: "የ X ውጤት", oScore: "የ O ውጤት",
+            xTurn: "የ X ተራ", oTurn: "የ O ተራ", xWin: "X አሸነፈ! 🎉", oWin: "O አሸነፈ! 🎉", draw: "አቻ ተለያዩ! 🤝",
+            reset: "ዙር ድገም", quit: "ውጣ"
+        }
+    };
+
+    function toggleLanguage() {
+        currentLang = currentLang === 'en' ? 'am' : 'en';
+        updateTexts();
+    }
+
+    function updateTexts() {
+        const t = translations[currentLang];
+        document.getElementById('lang-btn-text').textContent = t.langBtn;
+        document.getElementById('main-title').textContent = t.title;
+        document.getElementById('mode-label').textContent = t.modeLabel;
+        document.getElementById('vs-person-btn').textContent = t.vsHuman;
+        document.getElementById('vs-computer-btn').textContent = t.vsBot;
+        document.getElementById('diff-label').textContent = t.diffLabel;
+        document.getElementById('easy-btn').textContent = t.easy;
+        document.getElementById('medium-btn').textContent = t.medium;
+        document.getElementById('hard-btn').textContent = t.hard;
+        document.getElementById('score-x-label').textContent = t.xScore;
+        document.getElementById('score-o-label').textContent = t.oScore;
+        document.getElementById('reset-round-btn').textContent = t.reset;
+        document.getElementById('quit-btn').textContent = t.quit;
+        updateTurnDisplay();
+    }
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSoftNote(freq) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.02, audioCtx.currentTime); // በጣም የተቀነሰ ድምፅ
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+    }
+
+    function showDifficulty() {
+        document.getElementById('mode-selector').classList.add('hidden');
+        document.getElementById('difficulty-selector').classList.remove('hidden');
+    }
+
+    function startGameMode(mode, diff = 'easy') {
+        gameMode = mode;
+        document.getElementById('mode-selector').classList.add('hidden');
+        document.getElementById('difficulty-selector').classList.add('hidden');
+        document.getElementById('game-ui').classList.remove('hidden');
+        initBoard();
+    }
+
+    function initBoard() {
+        const boardEl = document.getElementById('board');
+        boardEl.innerHTML = '';
+        for (let i = 0; i < 9; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'cell glass rounded-2xl flex items-center justify-center text-5xl font-bold cursor-pointer';
+            cell.onclick = () => handleMove(i);
+            boardEl.appendChild(cell);
+        }
+        board = Array(9).fill('');
+        gameActive = true;
+        currentPlayer = 'X';
+        updateTurnDisplay();
+    }
+
+    function handleMove(i) {
+        if (!gameActive || board[i] !== '') return;
+        makeMark(i, currentPlayer);
+        if (gameActive && gameMode === 'computer') setTimeout(computerPlay, 600);
+    }
+
+    function makeMark(i, player) {
+        board[i] = player;
+        const cells = document.querySelectorAll('.cell');
+        cells[i].innerHTML = `<span class="${player==='X'?'x-mark':'o-mark'}">${player}</span>`;
+        playSoftNote(player === 'X' ? 300 : 250);
+        if (checkWin(player)) return;
+        currentPlayer = (currentPlayer === 'X') ? 'O' : 'X';
+        updateTurnDisplay();
+    }
+
+    function computerPlay() {
+        let avail = board.map((v, i) => v === '' ? i : null).filter(v => v !== null);
+        if (avail.length > 0) makeMark(avail[Math.floor(Math.random() * avail.length)], 'O');
+    }
+
+    function checkWin(p) {
+        const winPatterns = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+        for (let pat of winPatterns) {
+            if (pat.every(idx => board[idx] === p)) {
+                gameActive = false;
+                pat.forEach(idx => document.querySelectorAll('.cell')[idx].classList.add('winning-cell'));
+                scores[p]++;
+                document.getElementById(`score-${p.toLowerCase()}`).textContent = scores[p];
+                document.getElementById('turn-display').textContent = translations[currentLang][p === 'X' ? 'xWin' : 'oWin'];
+                confetti({ particleCount: 100, spread: 60, colors: p === 'X' ? ['#f472b6'] : ['#22d3ee'] });
+                return true;
+            }
+        }
+        if (board.every(b => b !== '')) {
+            document.getElementById('turn-display').textContent = translations[currentLang].draw;
+            gameActive = false; return true;
+        }
+        return false;
+    }
+
+    function updateTurnDisplay() {
+        if (!gameActive) return;
+        const display = document.getElementById('turn-display');
+        display.textContent = translations[currentLang][currentPlayer === 'X' ? 'xTurn' : 'oTurn'];
+    }
+
+    function resetRound() { initBoard(); }
+  </script>
+ </body>
+</html>
